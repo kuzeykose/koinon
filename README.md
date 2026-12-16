@@ -79,7 +79,7 @@ koinon/
 
 ## Tech Stack
 
-- Next.js 14
+- Next.js 16
 - TypeScript
 - Supabase
 - Tailwind CSS
