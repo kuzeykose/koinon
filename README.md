@@ -76,10 +76,11 @@ koinon/
 - [Database Schema](./docs/DATABASE_SCHEMA.md) - Database structure and relationships
 - [API Structure](./docs/API_STRUCTURE.md) - API endpoints and data flow
 - [Migration Guide](./docs/MIGRATION_GUIDE.md) - Database migration instructions
+- [Analytics](./docs/ANALYTICS.md) - User behavior event tracking and privacy rules
 
 ## Tech Stack
 
-- Next.js 14
+- Next.js 16
 - TypeScript
 - Supabase
 - Tailwind CSS

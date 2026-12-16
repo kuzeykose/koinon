@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Search, BookOpen, Loader2, ChevronRight } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { trackEvent } from "@/lib/analytics";
 
 interface EditionSearchResult {
   bookKey: string; // Book key from Open Library
@@ -47,9 +48,14 @@ export function BookSearch() {
         }
 
         const data = await response.json();
-        console.log(data);
-        setResults(data.results || []);
-        setIsOpen((data.results || []).length > 0);
+        const nextResults = data.results || [];
+        trackEvent("book_search_performed", {
+          query_length: query.trim().length,
+          result_count: nextResults.length,
+          has_results: nextResults.length > 0,
+        });
+        setResults(nextResults);
+        setIsOpen(nextResults.length > 0);
       } catch (error) {
         if ((error as Error).name !== "AbortError") {
           console.error("Search error:", error);
@@ -82,6 +88,11 @@ export function BookSearch() {
   }, []);
 
   const handleViewEdition = (edition: EditionSearchResult) => {
+    trackEvent("book_selected", {
+      source: "search",
+      book_type: edition.bookKey.includes("W") ? "work" : "edition",
+    });
+
     // Close the dropdown and clear query
     setQuery("");
     setResults([]);

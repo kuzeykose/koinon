@@ -17,6 +17,7 @@ import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { validateUsername } from "@/lib/utils";
 import { Check, Copy, Loader2 } from "lucide-react";
+import { trackEvent } from "@/lib/analytics";
 
 export default function SettingsPage() {
   const { user } = useAuth();
@@ -130,6 +131,7 @@ export default function SettingsPage() {
       console.error("Failed to update username:", error);
       toast.error("Failed to update username");
     } else {
+      trackEvent("profile_username_updated", {});
       setUsername(usernameInput);
       setOriginalUsername(usernameInput);
       setIsUsernameAvailable(null);
@@ -153,6 +155,10 @@ export default function SettingsPage() {
       setIsPublic(!checked); // Revert on error
       toast.error("Failed to update privacy settings");
     } else {
+      trackEvent("profile_privacy_updated", {
+        setting: "shelf",
+        enabled: checked,
+      });
       toast.success(
         checked ? "Your shelf is now public" : "Your shelf is now private"
       );
@@ -175,6 +181,10 @@ export default function SettingsPage() {
       setIsStatsPublic(!checked); // Revert on error
       toast.error("Failed to update privacy settings");
     } else {
+      trackEvent("profile_privacy_updated", {
+        setting: "statistics",
+        enabled: checked,
+      });
       toast.success(
         checked
           ? "Your statistics are now public"
@@ -187,6 +197,7 @@ export default function SettingsPage() {
   const copyProfileUrl = () => {
     const url = `${window.location.origin}/dashboard/profile/${username}`;
     navigator.clipboard.writeText(url);
+    trackEvent("profile_link_copied", {});
     setCopied(true);
     toast.success("Profile URL copied to clipboard!");
     setTimeout(() => setCopied(false), 2000);

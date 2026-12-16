@@ -245,6 +245,10 @@ CREATE INDEX idx_profiles_status ON profiles(status);
 -- Enable RLS
 ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
 
+-- Table-level grants (required by PostgREST in addition to RLS policies).
+-- Without these, queries fail with "permission denied for table profiles" (42501).
+GRANT SELECT, INSERT, UPDATE ON profiles TO authenticated;
+
 -- Policy: Public read access
 CREATE POLICY "Public profiles are viewable by everyone"
   ON profiles FOR SELECT
@@ -310,6 +314,9 @@ ALTER TABLE profiles ADD COLUMN IF NOT EXISTS last_seen TIMESTAMPTZ;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'offline';
 CREATE INDEX IF NOT EXISTS idx_profiles_last_seen ON profiles(last_seen);
 CREATE INDEX IF NOT EXISTS idx_profiles_status ON profiles(status);
+
+-- Presence reads/writes need table grants for signed-in users.
+GRANT SELECT, INSERT, UPDATE ON profiles TO authenticated;
 ```
 
 **Status values:**

@@ -37,6 +37,7 @@ import {
   removeBookFromShelf,
   ReadingStatus,
 } from "@/lib/actions/book-actions";
+import { trackEvent } from "@/lib/analytics";
 
 const readingStatuses = {
   WANT_TO_READ: "Want to Read",
@@ -114,6 +115,19 @@ export function BookCard({ userBook, readOnly = false }: BookCardProps) {
       if (result.error) {
         console.error("Failed to update book:", result.error);
       } else {
+        const progressChanged =
+          status !== userBook.status ||
+          progress !== (userBook.progress || 0) ||
+          capacity !== (userBook.capacity || 0);
+        if (progressChanged) {
+          trackEvent("book_progress_updated", {
+            status,
+            previous_status: userBook.status,
+            progress_percent:
+              capacity > 0 ? Math.round((progress / capacity) * 100) : null,
+            has_capacity: capacity > 0,
+          });
+        }
         setIsOpen(false);
       }
     } catch (error) {
@@ -131,6 +145,7 @@ export function BookCard({ userBook, readOnly = false }: BookCardProps) {
       if (result.error) {
         console.error("Failed to remove book:", result.error);
       } else {
+        trackEvent("book_removed_from_shelf", { source: "shelf" });
         setShowDeleteDialog(false);
         setIsOpen(false);
       }

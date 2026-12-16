@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { BookOpen, Loader2, BookCopy } from "lucide-react";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import type { BookEdition, EditionsResponse } from "@/app/api/editions/route";
+import { trackEvent } from "@/lib/analytics";
 
 interface BookEditionsProps {
   workKey: string | null | undefined;
@@ -58,6 +59,9 @@ export function BookEditions({ workKey }: BookEditionsProps) {
 
   const loadMoreEditions = () => {
     if (editionsPagination && editionsPagination.hasMore && workKey) {
+      trackEvent("book_editions_load_more", {
+        page: editionsPagination.page + 1,
+      });
       fetchEditions(workKey, editionsPagination.page + 1);
     }
   };
@@ -81,7 +85,13 @@ export function BookEditions({ workKey }: BookEditionsProps) {
             <div
               key={edition.key || index}
               className="flex-shrink-0 w-36 space-y-2 cursor-pointer hover:opacity-80 transition-opacity"
-              onClick={() => router.push(`/dashboard/book/${edition.key}`)}
+              onClick={() => {
+                trackEvent("book_selected", {
+                  source: "edition",
+                  book_type: "edition",
+                });
+                router.push(`/dashboard/book/${edition.key}`);
+              }}
             >
               {/* Edition Cover */}
               <div className="w-full h-48 bg-muted rounded-md overflow-hidden">

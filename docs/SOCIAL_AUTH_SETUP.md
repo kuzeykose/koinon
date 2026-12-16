@@ -120,7 +120,7 @@ In your Supabase dashboard:
 1. Start your development server:
 
 ```bash
-npm run dev
+pnpm dev
 ```
 
 2. Navigate to `/signup` or `/login`

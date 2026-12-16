@@ -3,6 +3,7 @@
 import { useState, useCallback, ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { trackEvent } from "@/lib/analytics";
 
 const VALID_TABS = ["feed", "members", "information"] as const;
 type TabValue = (typeof VALID_TABS)[number];
@@ -30,6 +31,9 @@ export function CommunityTabs({
 
   const handleTabChange = useCallback((value: string) => {
     const newTab = value as TabValue;
+    if (newTab !== currentTab) {
+      trackEvent("community_tab_viewed", { tab: newTab });
+    }
     setCurrentTab(newTab);
     
     // Update URL without triggering navigation (for refresh persistence)
@@ -49,7 +53,7 @@ export function CommunityTabs({
       : window.location.pathname;
     
     window.history.replaceState(null, "", newUrl);
-  }, [searchParams]);
+  }, [searchParams, currentTab]);
 
   return (
     <Tabs value={currentTab} onValueChange={handleTabChange} className="w-full">

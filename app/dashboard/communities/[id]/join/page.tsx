@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 import { Users, ArrowLeft } from "lucide-react";
 import { isUUID } from "@/lib/utils";
+import { trackEvent } from "@/lib/analytics";
 
 interface Community {
   id: string;
@@ -115,6 +116,7 @@ export default function JoinCommunityPage({
 
       if (error) throw error;
 
+      trackEvent("community_joined", {});
       toast.success(`Welcome to ${community.name}!`);
       // Redirect using slug if available
       router.push(`/dashboard/communities/${community.slug || community.id}`);

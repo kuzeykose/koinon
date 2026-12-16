@@ -4,6 +4,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useState,
   useCallback,
   useRef,
@@ -31,10 +32,35 @@ const PresenceContext = createContext<PresenceContextType | undefined>(
 );
 
 const HEARTBEAT_INTERVAL = 30000; // 30 seconds
-const FETCH_INTERVAL = 60000; // 30 seconds
+const FETCH_INTERVAL = 60000; // 60 seconds
 const ONLINE_THRESHOLD = 2 * 60 * 1000; // 2 minutes
 const LOCAL_STATUS_KEY = "koinon_presence_status";
 const SESSION_REFRESH_KEY = "koinon_is_refresh";
+
+function formatSupabaseError(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (err && typeof err === "object") {
+    const e = err as {
+      message?: string;
+      code?: string;
+      details?: string;
+      hint?: string;
+    };
+    const parts = [
+      e.message,
+      e.code ? `code=${e.code}` : undefined,
+      e.details ? `details=${e.details}` : undefined,
+      e.hint ? `hint=${e.hint}` : undefined,
+    ].filter(Boolean);
+    if (parts.length > 0) return parts.join(" | ");
+    try {
+      return JSON.stringify(err);
+    } catch {
+      return String(err);
+    }
+  }
+  return String(err);
+}
 
 export function PresenceProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
@@ -42,34 +68,32 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
     new Map()
   );
   const [isLoading, setIsLoading] = useState(true);
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const currentStatusRef = useRef<UserStatus | null>(null);
   const [hasLoadedStatus, setHasLoadedStatus] = useState(false);
 
-  // Update current user's presence (heartbeat)
-  // Skip heartbeat if user manually set themselves to offline
   const updatePresence = useCallback(async () => {
     if (!user) return;
     const currentStatus = currentStatusRef.current;
-    if (!currentStatus) return;
-    if (currentStatus === "offline") return; // Don't update if manually offline
+    if (!currentStatus || currentStatus === "offline") return;
 
     try {
-      await supabase
+      const { error } = await supabase
         .from("profiles")
         .update({
           last_seen: new Date().toISOString(),
           status: currentStatus,
         })
         .eq("id", user.id);
+
+      if (error) {
+        console.error("Failed to update presence:", formatSupabaseError(error));
+      }
     } catch (error) {
-      console.error("Failed to update presence:", error);
+      console.error("Failed to update presence:", formatSupabaseError(error));
     }
   }, [user, supabase]);
 
-  // Hydrate current status from localStorage preference or database
-  // localStorage stores the user's preferred status (online/reading)
-  // When user returns to the page, we restore their preference automatically
   useEffect(() => {
     let isActive = true;
 
@@ -85,32 +109,30 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
       try {
         currentStatusRef.current = null;
 
-        // Check if this is a page refresh using sessionStorage
-        // sessionStorage persists across refreshes but is cleared when browser/tab is closed
         const isRefresh = sessionStorage.getItem(SESSION_REFRESH_KEY);
-
-        // Check localStorage for stored status preference
-        // localStorage persists even after browser close
-        const storedPreference = localStorage.getItem(LOCAL_STATUS_KEY);
-
         if (isRefresh) {
-          // This is a refresh - just restore from localStorage preference
           sessionStorage.removeItem(SESSION_REFRESH_KEY);
         }
 
-        // If user has a stored preference (only "online" is saved), restore it
-        // "reading" is never saved to localStorage as it's a temporary session state
-        if (storedPreference === "online") {
-          currentStatusRef.current = storedPreference as UserStatus;
+        const storedPreference = localStorage.getItem(LOCAL_STATUS_KEY);
 
-          // Update the database with the restored status
-          await supabase
+        if (storedPreference === "online") {
+          currentStatusRef.current = "online";
+
+          const { error: updateError } = await supabase
             .from("profiles")
             .update({
-              status: storedPreference,
+              status: "online",
               last_seen: new Date().toISOString(),
             })
             .eq("id", user.id);
+
+          if (updateError) {
+            console.error(
+              "Failed to restore online status:",
+              formatSupabaseError(updateError)
+            );
+          }
 
           if (isActive) {
             setHasLoadedStatus(true);
@@ -118,15 +140,20 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
           return;
         }
 
-        // No stored preference or preference is offline - load from database
         const { data, error } = await supabase
           .from("profiles")
           .select("status")
           .eq("id", user.id)
-          .single();
+          .maybeSingle();
 
         if (error) {
-          console.error("Failed to load current status:", error);
+          console.error(
+            "Failed to load current status:",
+            formatSupabaseError(error)
+          );
+          if (isActive) {
+            currentStatusRef.current = "offline";
+          }
           return;
         }
 
@@ -139,12 +166,17 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
           ) {
             currentStatusRef.current = persistedStatus;
           } else {
-            // Default to offline until user explicitly opts in.
             currentStatusRef.current = "offline";
           }
         }
       } catch (error) {
-        console.error("Failed to load current status:", error);
+        console.error(
+          "Failed to load current status:",
+          formatSupabaseError(error)
+        );
+        if (isActive) {
+          currentStatusRef.current = "offline";
+        }
       } finally {
         if (isActive) {
           setHasLoadedStatus(true);
@@ -160,7 +192,6 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
     };
   }, [user, supabase]);
 
-  // Fetch all online users
   const fetchOnlineUsers = useCallback(async () => {
     try {
       const threshold = new Date(Date.now() - ONLINE_THRESHOLD).toISOString();
@@ -171,7 +202,10 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
         .gte("last_seen", threshold);
 
       if (error) {
-        console.error("Failed to fetch online users:", error);
+        console.error(
+          "Failed to fetch online users:",
+          formatSupabaseError(error)
+        );
         return;
       }
 
@@ -179,27 +213,28 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
       data?.forEach((profile) => {
         newOnlineUsers.set(profile.id, {
           userId: profile.id,
-          status: profile.status as UserStatus,
-          lastSeen: profile.last_seen,
+          status: (profile.status as UserStatus) ?? "offline",
+          lastSeen: profile.last_seen ?? "",
         });
       });
 
       setOnlineUsers(newOnlineUsers);
     } catch (error) {
-      console.error("Failed to fetch online users:", error);
+      console.error(
+        "Failed to fetch online users:",
+        formatSupabaseError(error)
+      );
     } finally {
       setIsLoading(false);
     }
   }, [supabase]);
 
-  // Get status for a specific user
   const getUserStatus = useCallback(
     (userId: string): UserStatus => {
       const presence = onlineUsers.get(userId);
       if (!presence) return "offline";
-
-      // If user manually set themselves offline, respect that
       if (presence.status === "offline") return "offline";
+      if (!presence.lastSeen) return "offline";
 
       const lastSeenTime = new Date(presence.lastSeen).getTime();
       const isRecent = Date.now() - lastSeenTime < ONLINE_THRESHOLD;
@@ -210,7 +245,6 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
     [onlineUsers]
   );
 
-  // Set current user's status
   const setStatus = useCallback(
     async (status: UserStatus) => {
       if (!user) return false;
@@ -227,24 +261,18 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
           .select("id");
 
         if (error || !data || data.length === 0) {
-          console.error("Failed to set status:", error);
+          console.error("Failed to set status:", formatSupabaseError(error));
           return false;
         }
 
         currentStatusRef.current = status;
 
-        // Store preference in localStorage
-        // Only save "online" as a preference - "reading" is temporary and session-based
-        // When user sets offline, remove the preference
         if (status === "online") {
           localStorage.setItem(LOCAL_STATUS_KEY, status);
         } else if (status === "offline") {
           localStorage.removeItem(LOCAL_STATUS_KEY);
         }
-        // Note: "reading" status is NOT saved to localStorage because it's temporary
-        // and tied to an active pomodoro session
 
-        // Update local state immediately
         setOnlineUsers((prev) => {
           const newMap = new Map(prev);
           newMap.set(user.id, {
@@ -256,14 +284,13 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
         });
         return true;
       } catch (error) {
-        console.error("Failed to set status:", error);
+        console.error("Failed to set status:", formatSupabaseError(error));
         return false;
       }
     },
     [user, supabase]
   );
 
-  // Set up heartbeat and fetch intervals
   useEffect(() => {
     if (!user) {
       setIsLoading(false);
@@ -273,28 +300,23 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    // Initial presence update and fetch
     updatePresence();
     fetchOnlineUsers();
 
-    // Set up intervals
     const heartbeatInterval = setInterval(updatePresence, HEARTBEAT_INTERVAL);
     const fetchInterval = setInterval(fetchOnlineUsers, FETCH_INTERVAL);
 
-    // Cleanup on unmount - set status to offline
     return () => {
       clearInterval(heartbeatInterval);
       clearInterval(fetchInterval);
     };
   }, [user, hasLoadedStatus, updatePresence, fetchOnlineUsers]);
 
-  // Handle page visibility changes
   useEffect(() => {
     if (!user || !hasLoadedStatus) return;
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
-        // Only update presence if not manually offline
         if (currentStatusRef.current !== "offline") {
           updatePresence();
         }
@@ -308,28 +330,16 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
     };
   }, [user, hasLoadedStatus, updatePresence, fetchOnlineUsers]);
 
-  // Handle browser/tab close - set status to offline in database
-  // Use sessionStorage to detect refresh vs actual close
   useEffect(() => {
     if (!user || !hasLoadedStatus) return;
 
     const handleBeforeUnload = () => {
       const currentStatus = currentStatusRef.current;
-
-      // Mark that this is a refresh/navigation (sessionStorage persists on refresh)
-      // This flag will be cleared when browser/tab is actually closed
       sessionStorage.setItem(SESSION_REFRESH_KEY, "true");
 
-      // Only set offline in DB if not already offline
       if (currentStatus === "offline") return;
 
-      // Use sendBeacon for reliable delivery during page unload
-      // sendBeacon includes cookies automatically for same-origin requests
       const body = JSON.stringify({ status: "offline" });
-
-      // sendBeacon is the most reliable way to send data during page unload
-      // This sets offline in DB, but localStorage keeps the preference
-      // so on next page load, the preference is restored
       navigator.sendBeacon(
         "/api/presence",
         new Blob([body], { type: "application/json" })
