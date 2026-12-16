@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import { BookCard, UserBook } from "./book-card";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { trackEvent } from "@/lib/analytics";
 
 type Category = "all" | "want-to-read" | "currently-reading" | "read";
 
@@ -58,6 +59,18 @@ export function ShelfView({ books, readOnly = false }: ShelfViewProps) {
 
   // Reset to page 1 when category changes
   const handleCategoryChange = (category: Category) => {
+    const categoryCounts: Record<Category, number> = {
+      all: books.length,
+      "want-to-read": books.filter((b) => b.status === "WANT_TO_READ").length,
+      "currently-reading": books.filter((b) => b.status === "IS_READING")
+        .length,
+      read: books.filter((b) => b.status === "COMPLETED").length,
+    };
+
+    trackEvent("shelf_filter_changed", {
+      category,
+      book_count: categoryCounts[category],
+    });
     setActiveCategory(category);
     setCurrentPage(1);
   };

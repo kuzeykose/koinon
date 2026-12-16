@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { usePresence } from "@/contexts/presence-context";
 import { useAuth } from "@/contexts/auth-context";
 import { cn } from "@/lib/utils";
+import { trackEvent } from "@/lib/analytics";
 
 interface UserBook {
   id: string;
@@ -198,6 +199,14 @@ export function PomodoroTimer({ books }: PomodoroTimerProps) {
       setCurrentSessionId(null);
     }
 
+    trackEvent("pomodoro_completed", {
+      session_type: sessionType,
+      duration_minutes:
+        sessionType === "work"
+          ? settings.workDuration
+          : settings.breakDuration,
+    });
+
     // Show notification and toast
     if (sessionType === "work") {
       showNotification("Work Session Complete!", "Time for a break.");
@@ -278,16 +287,34 @@ export function PomodoroTimer({ books }: PomodoroTimerProps) {
     );
     setCurrentSessionId(sessionId);
 
+    trackEvent("pomodoro_started", {
+      session_type: sessionType,
+      duration_minutes:
+        sessionType === "work"
+          ? settings.workDuration
+          : settings.breakDuration,
+      has_book: Boolean(selectedBookId),
+    });
+
     setTimerState("running");
   };
 
   // Pause timer
   const handlePause = () => {
+    const totalSeconds =
+      sessionType === "work"
+        ? settings.workDuration * 60
+        : settings.breakDuration * 60;
+    trackEvent("pomodoro_paused", {
+      session_type: sessionType,
+      elapsed_seconds: Math.max(totalSeconds - timeRemaining, 0),
+    });
     setTimerState("paused");
   };
 
   // Resume timer
   const handleResume = () => {
+    trackEvent("pomodoro_resumed", { session_type: sessionType });
     setTimerState("running");
   };
 
@@ -303,6 +330,15 @@ export function PomodoroTimer({ books }: PomodoroTimerProps) {
       await updateSession(currentSessionId, false);
       setCurrentSessionId(null);
     }
+
+    const totalSeconds =
+      sessionType === "work"
+        ? settings.workDuration * 60
+        : settings.breakDuration * 60;
+    trackEvent("pomodoro_stopped", {
+      session_type: sessionType,
+      elapsed_seconds: Math.max(totalSeconds - timeRemaining, 0),
+    });
 
     // Revert status (only if we changed it)
     // If previousStatusRef is null, it means user was offline and we didn't change status
@@ -339,6 +375,10 @@ export function PomodoroTimer({ books }: PomodoroTimerProps) {
 
   // Save settings
   const handleSaveSettings = () => {
+    trackEvent("pomodoro_settings_saved", {
+      work_duration: tempSettings.workDuration,
+      break_duration: tempSettings.breakDuration,
+    });
     setSettings(tempSettings);
     localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(tempSettings));
 

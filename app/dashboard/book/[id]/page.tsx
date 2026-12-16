@@ -22,6 +22,7 @@ import {
 import { toast } from "sonner";
 import { BookEditions } from "@/components/book/book-editions";
 import { AddBookDialog } from "@/components/shelf/add-book-dialog";
+import { trackEvent } from "@/lib/analytics";
 
 interface WorkDetails {
   workKey: string;
@@ -107,6 +108,10 @@ export default function BookDetailPage() {
         setBookDetails(data.work || data.book);
         setInUserShelf(data.inUserShelf || false);
         setUserBookStatus(data.userBookStatus || null);
+        trackEvent("book_viewed", {
+          book_type: isWorkKey ? "work" : "edition",
+          in_shelf: Boolean(data.inUserShelf),
+        });
       } catch (err) {
         console.error("Error fetching book details:", err);
         setError("Failed to load book details");
@@ -174,6 +179,18 @@ export default function BookDetailPage() {
       if (result.error) {
         toast.error(result.error);
       } else {
+        if (inUserShelf) {
+          trackEvent("book_status_updated", {
+            status,
+            previous_status: userBookStatus,
+            book_type: isWorkView ? "work" : "edition",
+          });
+        } else {
+          trackEvent("book_added_to_shelf", {
+            status,
+            book_type: isWorkView ? "work" : "edition",
+          });
+        }
         setUserBookStatus(status);
         setIsDialogOpen(false);
         router.refresh();
@@ -215,6 +232,7 @@ export default function BookDetailPage() {
       if (result.error) {
         toast.error(result.error);
       } else {
+        trackEvent("book_removed_from_shelf", { source: "book_page" });
         toast.success(`"${bookDetails.title}" removed from your shelf!`);
         setInUserShelf(false);
         setUserBookStatus(null);

@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/card";
 import { Loader2 } from "lucide-react";
 import FormError from "@/components/form-error";
+import { trackEvent } from "@/lib/analytics";
 
 export default function ResetRequestPage() {
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -39,6 +40,7 @@ export default function ResetRequestPage() {
       if (error) {
         setError(error.message);
       } else {
+        trackEvent("password_reset_requested", {});
         setIsSuccess(true);
       }
     } catch (err) {

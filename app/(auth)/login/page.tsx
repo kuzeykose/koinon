@@ -18,6 +18,7 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2 } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
+import { trackEvent } from "@/lib/analytics";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -29,6 +30,7 @@ export default function LoginPage() {
   const handleSocialLogin = async (provider: "google") => {
     setError(null);
     setLoading(true);
+    trackEvent("login_started", { method: provider });
 
     try {
       const supabase = createClient();
@@ -45,6 +47,7 @@ export default function LoginPage() {
 
       if (error) {
         console.error("OAuth error:", error);
+        trackEvent("login_failed", { method: provider });
         setError(error.message);
         setLoading(false);
       }
@@ -52,6 +55,7 @@ export default function LoginPage() {
       // Note: If successful, the browser will redirect, so no need to setLoading(false)
     } catch (err) {
       console.error("Unexpected error during social login:", err);
+      trackEvent("login_failed", { method: provider });
       setError("An unexpected error occurred. Please try again.");
       setLoading(false);
     }
@@ -62,6 +66,7 @@ export default function LoginPage() {
     setError(null);
     setLoading(true);
 
+    trackEvent("login_started", { method: "email" });
     const supabase = createClient();
 
     const { error } = await supabase.auth.signInWithPassword({
@@ -70,9 +75,11 @@ export default function LoginPage() {
     });
 
     if (error) {
+      trackEvent("login_failed", { method: "email" });
       setError(error.message);
       setLoading(false);
     } else {
+      trackEvent("login_completed", { method: "email" });
       router.push("/dashboard");
       router.refresh();
     }

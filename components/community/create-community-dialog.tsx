@@ -31,6 +31,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
 import { generateSlug, validateSlug } from "@/lib/utils";
+import { trackEvent } from "@/lib/analytics";
 
 const formSchema = z.object({
   name: z.string().min(2, {
@@ -162,6 +163,7 @@ export function CreateCommunityDialog() {
         throw memberError;
       }
 
+      trackEvent("community_created", {});
       toast.success("Community created successfully!");
       setOpen(false);
       form.reset();

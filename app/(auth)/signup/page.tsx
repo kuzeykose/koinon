@@ -18,6 +18,7 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2 } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
+import { trackEvent } from "@/lib/analytics";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -32,6 +33,7 @@ export default function SignupPage() {
   const handleSocialSignup = async (provider: "google") => {
     setError(null);
     setLoading(true);
+    trackEvent("signup_started", { method: provider });
 
     try {
       const supabase = createClient();
@@ -48,6 +50,7 @@ export default function SignupPage() {
 
       if (error) {
         console.error("OAuth error:", error);
+        trackEvent("signup_failed", { method: provider });
         setError(error.message);
         setLoading(false);
       }
@@ -55,6 +58,7 @@ export default function SignupPage() {
       // Note: If successful, the browser will redirect, so no need to setLoading(false)
     } catch (err) {
       console.error("Unexpected error during social signup:", err);
+      trackEvent("signup_failed", { method: provider });
       setError("An unexpected error occurred. Please try again.");
       setLoading(false);
     }
@@ -83,6 +87,7 @@ export default function SignupPage() {
       return;
     }
 
+    trackEvent("signup_started", { method: "email" });
     const supabase = createClient();
 
     const { data, error: signUpError } = await supabase.auth.signUp({
@@ -98,6 +103,7 @@ export default function SignupPage() {
 
     if (signUpError) {
       console.error("Error signing up:", signUpError);
+      trackEvent("signup_failed", { method: "email" });
       setError(signUpError.message);
       setLoading(false);
       return;
@@ -117,6 +123,10 @@ export default function SignupPage() {
     //   }
     // }
 
+    trackEvent("signup_completed", {
+      method: "email",
+      email_confirmation_required: !data.session,
+    });
     setSuccess(true);
     setLoading(false);
   };

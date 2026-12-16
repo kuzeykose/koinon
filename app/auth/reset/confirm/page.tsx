@@ -17,6 +17,7 @@ import {
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import FormError from "@/components/form-error";
+import { trackEvent } from "@/lib/analytics";
 
 export default function ResetConfirmPage() {
   const router = useRouter();
@@ -48,6 +49,7 @@ export default function ResetConfirmPage() {
         return;
       }
 
+      trackEvent("password_reset_completed", {});
       router.push("/login");
     } catch (err) {
       setError("An unexpected error occurred. Please try again.");

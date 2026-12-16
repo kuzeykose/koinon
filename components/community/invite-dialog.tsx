@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Check, Copy, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { trackEvent } from "@/lib/analytics";
 
 interface InviteDialogProps {
   communityId: string;
@@ -40,6 +41,7 @@ export function InviteDialog({
 
   const copyToClipboard = () => {
     navigator.clipboard.writeText(inviteLink);
+    trackEvent("community_invite_link_copied", {});
     setCopied(true);
     toast.success("Invite link copied to clipboard!");
     setTimeout(() => setCopied(false), 2000);

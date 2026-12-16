@@ -31,6 +31,7 @@ import { BookSearch } from "@/components/shelf/book-search";
 import { usePresence } from "@/contexts/presence-context";
 import { useAuth } from "@/contexts/auth-context";
 import { Button } from "../ui/button";
+import { trackEvent } from "@/lib/analytics";
 
 interface DashboardHeaderProps {
   userEmail: string | undefined;
@@ -61,6 +62,9 @@ export function DashboardHeader({
     if (nextStatus === currentStatus) return;
     const didUpdate = await setStatus(nextStatus);
     if (didUpdate) {
+      trackEvent("presence_visibility_changed", {
+        visible: nextStatus === "online",
+      });
       toast.success(
         nextStatus === "online"
           ? "You are now visible"
@@ -74,6 +78,7 @@ export function DashboardHeader({
   const handleSignOut = async () => {
     try {
       await supabase.auth.signOut();
+      trackEvent("signed_out", {});
       toast.success("Signed out successfully");
       router.push("/");
       router.refresh();
@@ -152,7 +157,10 @@ export function DashboardHeader({
                     <span className="text-sm">Theme</span>
                     <div className="flex items-center rounded-md border bg-muted p-0.5">
                       <button
-                        onClick={() => setTheme("system")}
+                        onClick={() => {
+                          setTheme("system");
+                          trackEvent("theme_changed", { theme: "system" });
+                        }}
                         className={cn(
                           "rounded-sm p-1.5 transition-colors",
                           theme === "system"
@@ -163,7 +171,10 @@ export function DashboardHeader({
                         <Monitor className="h-2.5 w-2.5" />
                       </button>
                       <button
-                        onClick={() => setTheme("light")}
+                        onClick={() => {
+                          setTheme("light");
+                          trackEvent("theme_changed", { theme: "light" });
+                        }}
                         className={cn(
                           "rounded-sm p-1.5 transition-colors",
                           theme === "light"
@@ -174,7 +185,10 @@ export function DashboardHeader({
                         <Sun className="h-2.5 w-2.5" />
                       </button>
                       <button
-                        onClick={() => setTheme("dark")}
+                        onClick={() => {
+                          setTheme("dark");
+                          trackEvent("theme_changed", { theme: "dark" });
+                        }}
                         className={cn(
                           "rounded-sm p-1.5 transition-colors",
                           theme === "dark"
